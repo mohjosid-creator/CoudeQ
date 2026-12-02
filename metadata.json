@@ -1,0 +1,6 @@
+{
+  "name": "MasterSafeClouded_MasJoe",
+  "description": "Aplikasi penyimpanan data pribadi aman dengan enkripsi ujung-ke-ujung (AES-256-GCM), cadangan cloud otomatis terenkripsi, otentikasi dua faktor (2FA), pemulihan kunci darurat offline, integrasi biometrik perangkat, dan dasbor penggunaan interaktif.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

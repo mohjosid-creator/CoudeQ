@@ -1,0 +1,385 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and vault preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"]
+        },
+        "autoBackupEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "themePreference", "autoBackupEnabled", "createdAt", "updatedAt"]
+    },
+    "VaultConfig": {
+      "title": "VaultConfig",
+      "description": "Zero-knowledge cryptographic key wrapping configuration and 2FA parameters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "saltBase64": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "pbkdf2Iterations": {
+          "type": "number"
+        },
+        "wrappedKeyByPassphrase": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "passphraseIv": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "wrappedKeyByRecovery": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "recoveryIv": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "recoveryKeyFingerprint": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "totpEnabled": {
+          "type": "boolean"
+        },
+        "encryptedTotpSecret": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "totpIv": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "backupCodesHashes": {
+          "type": "array",
+          "description": "Up to 10 SHA-256 hashes of one-time 2FA backup codes"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "saltBase64",
+        "pbkdf2Iterations",
+        "wrappedKeyByPassphrase",
+        "passphraseIv",
+        "wrappedKeyByRecovery",
+        "recoveryIv",
+        "recoveryKeyFingerprint",
+        "totpEnabled",
+        "encryptedTotpSecret",
+        "totpIv",
+        "backupCodesHashes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultItem": {
+      "title": "VaultItem",
+      "description": "End-to-end encrypted personal vault record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["password", "note", "finance", "apikey"]
+        },
+        "ciphertext": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 100000
+        },
+        "iv": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "strengthScore": {
+          "type": "number"
+        },
+        "isFavorite": {
+          "type": "boolean"
+        },
+        "syncVersion": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "ciphertext",
+        "iv",
+        "sizeBytes",
+        "strengthScore",
+        "isFavorite",
+        "syncVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedBackup": {
+      "title": "EncryptedBackup",
+      "description": "Encrypted cloud backup snapshot of the entire vault.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "backupType": {
+          "type": "string",
+          "enum": ["auto", "manual"]
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "totalBytes": {
+          "type": "number"
+        },
+        "sha256Checksum": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "encryptedPayload": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 500000
+        },
+        "iv": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "deviceLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "backupType",
+        "itemCount",
+        "totalBytes",
+        "sha256Checksum",
+        "encryptedPayload",
+        "iv",
+        "deviceLabel",
+        "createdAt"
+      ]
+    },
+    "TrustedDevice": {
+      "title": "TrustedDevice",
+      "description": "Biometric-enabled device registration for fast local vault unlocking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "biometricType": {
+          "type": "string",
+          "enum": ["webauthn", "passkey_local"]
+        },
+        "credentialId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 512
+        },
+        "wrappedKeyByDevice": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "deviceIv": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "lastSyncAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deviceName",
+        "platform",
+        "biometricType",
+        "credentialId",
+        "wrappedKeyByDevice",
+        "deviceIv",
+        "lastSyncAt",
+        "createdAt"
+      ]
+    },
+    "SecurityAuditLog": {
+      "title": "SecurityAuditLog",
+      "description": "Immutable security and sync event log for the user's vault.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "vault_init",
+            "vault_unlock",
+            "item_create",
+            "item_update",
+            "item_delete",
+            "backup_auto",
+            "backup_manual",
+            "backup_restore",
+            "totp_enable",
+            "totp_disable",
+            "totp_verify",
+            "biometric_add",
+            "biometric_revoke",
+            "recovery_used"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "deviceLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "action", "summary", "deviceLabel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and theme/backup preferences."
+    },
+    "/users/{userId}/vaultConfig/{configId}": {
+      "schema": { "$ref": "#/entities/VaultConfig" },
+      "description": "Cryptographic key wrapping material and encrypted 2FA settings."
+    },
+    "/users/{userId}/vaultItems/{itemId}": {
+      "schema": { "$ref": "#/entities/VaultItem" },
+      "description": "End-to-end encrypted personal vault items."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/EncryptedBackup" },
+      "description": "Encrypted automatic and manual cloud backup snapshots."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/TrustedDevice" },
+      "description": "Biometric-enabled trusted devices registered by the owner."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityAuditLog" },
+      "description": "Append-only security and cross-device sync audit events."
+    }
+  }
+}

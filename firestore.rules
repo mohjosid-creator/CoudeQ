@@ -1,0 +1,307 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'themePreference', 'autoBackupEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'themePreference', 'autoBackupEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.email, 3, 200)
+        && data.themePreference in ['auto', 'light', 'dark']
+        && data.autoBackupEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaultConfig(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'saltBase64', 'pbkdf2Iterations', 'wrappedKeyByPassphrase', 'passphraseIv',
+          'wrappedKeyByRecovery', 'recoveryIv', 'recoveryKeyFingerprint', 'totpEnabled',
+          'encryptedTotpSecret', 'totpIv', 'backupCodesHashes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'saltBase64', 'pbkdf2Iterations', 'wrappedKeyByPassphrase', 'passphraseIv',
+          'wrappedKeyByRecovery', 'recoveryIv', 'recoveryKeyFingerprint', 'totpEnabled',
+          'encryptedTotpSecret', 'totpIv', 'backupCodesHashes', 'lastBackupAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidString(data.saltBase64, 8, 128)
+        && data.pbkdf2Iterations is number
+        && data.pbkdf2Iterations >= 100000
+        && data.pbkdf2Iterations <= 2000000
+        && isValidString(data.wrappedKeyByPassphrase, 16, 512)
+        && isValidString(data.passphraseIv, 8, 64)
+        && isValidString(data.wrappedKeyByRecovery, 16, 512)
+        && isValidString(data.recoveryIv, 8, 64)
+        && isValidString(data.recoveryKeyFingerprint, 8, 128)
+        && data.totpEnabled is bool
+        && data.encryptedTotpSecret is string && data.encryptedTotpSecret.size() <= 512
+        && data.totpIv is string && data.totpIv.size() <= 64
+        && data.backupCodesHashes is list
+        && data.backupCodesHashes.size() <= 10
+        && (data.backupCodesHashes.size() == 0 || (data.backupCodesHashes[0] is string && data.backupCodesHashes[0].size() <= 128))
+        && (!('lastBackupAt' in data) || data.lastBackupAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaultItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'category', 'ciphertext', 'iv', 'sizeBytes',
+          'strengthScore', 'isFavorite', 'syncVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'category', 'ciphertext', 'iv', 'sizeBytes',
+          'strengthScore', 'isFavorite', 'syncVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.category in ['password', 'note', 'finance', 'apikey']
+        && isValidString(data.ciphertext, 16, 100000)
+        && isValidString(data.iv, 8, 64)
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 200000
+        && data.strengthScore is number && data.strengthScore >= 0 && data.strengthScore <= 100
+        && data.isFavorite is bool
+        && data.syncVersion is number && data.syncVersion >= 1 && data.syncVersion <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEncryptedBackup(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'label', 'backupType', 'itemCount', 'totalBytes',
+          'sha256Checksum', 'encryptedPayload', 'iv', 'deviceLabel', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'label', 'backupType', 'itemCount', 'totalBytes',
+          'sha256Checksum', 'encryptedPayload', 'iv', 'deviceLabel', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidString(data.label, 1, 120)
+        && data.backupType in ['auto', 'manual']
+        && data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 5000
+        && data.totalBytes is number && data.totalBytes >= 0 && data.totalBytes <= 10000000
+        && isValidString(data.sha256Checksum, 16, 128)
+        && isValidString(data.encryptedPayload, 16, 500000)
+        && isValidString(data.iv, 8, 64)
+        && isValidString(data.deviceLabel, 1, 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTrustedDevice(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'deviceName', 'platform', 'biometricType', 'credentialId',
+          'wrappedKeyByDevice', 'deviceIv', 'lastSyncAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'deviceName', 'platform', 'biometricType', 'credentialId',
+          'wrappedKeyByDevice', 'deviceIv', 'lastSyncAt', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidString(data.deviceName, 1, 120)
+        && isValidString(data.platform, 1, 80)
+        && data.biometricType in ['webauthn', 'passkey_local']
+        && isValidString(data.credentialId, 8, 512)
+        && isValidString(data.wrappedKeyByDevice, 16, 512)
+        && isValidString(data.deviceIv, 8, 64)
+        && data.lastSyncAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'action', 'summary', 'deviceLabel', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'action', 'summary', 'deviceLabel', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.action in [
+          'vault_init', 'vault_unlock', 'item_create', 'item_update', 'item_delete',
+          'backup_auto', 'backup_manual', 'backup_restore', 'totp_enable',
+          'totp_disable', 'totp_verify', 'biometric_add', 'biometric_revoke', 'recovery_used'
+        ]
+        && isValidString(data.summary, 1, 240)
+        && isValidString(data.deviceLabel, 1, 120)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['themePreference', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['autoBackupEnabled', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'themePreference', 'autoBackupEnabled', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /vaultConfig/{configId} {
+        allow get: if isValidId(userId) && isValidId(configId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && configId == 'main'
+          && isOwner(userId)
+          && isValidVaultConfig(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && configId == 'main'
+          && isOwner(userId)
+          && isValidVaultConfig(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'saltBase64', 'pbkdf2Iterations', 'wrappedKeyByPassphrase', 'passphraseIv', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'totpEnabled', 'encryptedTotpSecret', 'totpIv', 'backupCodesHashes', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'backupCodesHashes', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'wrappedKeyByRecovery', 'recoveryIv', 'recoveryKeyFingerprint', 'updatedAt'
+            ])
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly(['lastBackupAt', 'updatedAt'])
+              && incoming().lastBackupAt == request.time
+            )
+          );
+        allow delete: if false;
+      }
+
+      match /vaultItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidVaultItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidVaultItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'ciphertext', 'iv', 'sizeBytes', 'strengthScore', 'isFavorite', 'syncVersion', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'isFavorite', 'syncVersion', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      match /backups/{backupId} {
+        allow get: if isValidId(userId) && isValidId(backupId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(backupId)
+          && isOwner(userId)
+          && isValidEncryptedBackup(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(backupId) && isOwner(userId);
+      }
+
+      match /devices/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(deviceId)
+          && isOwner(userId)
+          && isValidTrustedDevice(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().lastSyncAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(deviceId)
+          && isOwner(userId)
+          && isValidTrustedDevice(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().lastSyncAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['lastSyncAt', 'deviceName']);
+        allow delete: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+      }
+
+      match /auditLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidAuditLog(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
